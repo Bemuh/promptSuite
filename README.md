@@ -1,272 +1,124 @@
 # AI Flow Studio - Pro
 
-A single-file, browser-based prompt builder for AI assistants. Create reusable, modular prompt templates with dynamic variables, shared state across flows, and flow-to-flow chaining — all saved locally in your browser.
+Open `index.html` in a modern browser to write reusable prompts, keep alternative templates and combine the output of several flows. The single HTML file works offline and needs no build step, accounts or external assets. Your prompts stay in browser storage unless you copy or export them.
 
----
+## Write a prompt
 
-## Quick Start
+Enter your instructions in the **Template** editor. For example, try the following.
 
-1. Open `index.html` in any modern browser.
-2. Write a template in the **Instruction Template** editor using `{{VARIABLE}}` placeholders.
-3. Fill in the generated input fields below the template.
-4. Click **"Preview"** to inspect the assembled prompt, or **"Generate & Copy Prompt"** to copy it to clipboard.
-
-No server, no dependencies, no installation required.
-
----
-
-## Features
-
-### Flows (Tabs)
-
-Each flow is an independent prompt workspace. Use multiple flows to organize different prompt types (coding, writing, translation, etc.).
-
-| Action | How |
-|---|---|
-| Create a flow | Click **"+ New Flow"** in the sidebar |
-| Switch flows | Click a flow name in the sidebar |
-| Rename a flow | Double-click the flow name |
-| Reorder flows | Drag and drop flows in the sidebar |
-| Duplicate a flow | Click the **&#9783;** button on the tab |
-| Delete a flow | Click the **&#10005;** button on the tab |
-| Search flows | Type in the search bar at the top of the sidebar |
-
-> You cannot delete the last remaining flow.
-
-### System Block
-
-An optional section for system-level instructions (persona, rules, constraints). When enabled, the generated output wraps content in `SYSTEM:` and `USER:` sections.
-
-- Toggle visibility with the **"Enable System Prompt Block"** checkbox.
-- Collapse/expand the section by clicking the **"System Block"** header.
-
-### Instruction Template
-
-The main body of your prompt. Write instructions here using `{{PLACEHOLDER}}` syntax to create dynamic fields. When the template is empty, a helpful placeholder shows example syntax.
-
-**Example template:**
-```
-You are a {{ROLE}}.
-Translate the following text to {{LANGUAGE}}:
+```text
+Translate the text into {{LANGUAGE}}.
+Follow this style guide: {{SHARED:style}}
 
 {{TEXT}}
 ```
 
-This automatically creates three input fields: `ROLE`, `LANGUAGE`, and `TEXT`.
+Type `{{` in the template or press **Ctrl + Space** to see existing local variables, shared values and other flows. Filter by typing, then click a suggestion or use the arrow keys and **Enter** or **Tab**. **Escape** dismisses suggestions. The editor colors each kind of tag to match the chips below it.
 
-**Variable tag chips** appear below the template showing detected variables at a glance:
-- Blue chips for local variables `{{VAR}}`
-- Purple chips for shared variables `{{SHARED:x}}`
-- Green chips for linked flows `{{TAB:x}}`
+Fill in the **Variables** panel. Click a variable chip to jump to its field. **Preview** shows the assembled text. **Generate & Copy Prompt** copies it directly when ready. If a value is empty or a flow link is missing or circular, **Review** shows the issues before copying or downloading. Click a warning to open its source, even inside a linked flow. Use **Copy anyway** or **Download anyway** to keep the visible placeholders and error markers.
 
-Click a chip to scroll to its input field.
+| Template syntax | Behavior |
+|---|---|
+| `{{NAME}}` | Uses a case-sensitive local value from this flow. Repeated placeholders share one input. |
+| `{{SHARED:style}}` | Uses a value shared across every flow. |
+| `{{TAB:Outline}}` | Inserts the output of the active version of the flow named Outline. |
+| `\{{NAME}}` | Outputs the literal text `{{NAME}}` without creating an input. |
 
-### Dynamic Variables
+Input values are inserted literally. If a pasted value contains `{{NAME}}`, the text stays intact regardless of which field was filled first. Only templates expand tags. A linked flow reads its own local values. Backslashes immediately before a tag work in pairs. For example, `\\{{NAME}}` produces one backslash followed by the value of NAME.
 
-Any `{{TAG_NAME}}` in the template generates an input field automatically. Values are injected when you click "Generate & Copy Prompt".
+Renaming a flow updates links to it across all template versions, preserving escaped examples. Names are matched without regard to case. Use distinct names without braces. If an older workspace contains duplicate names, links resolve to the first matching flow in sidebar order.
 
-- Variables are **per-flow** — each flow has its own set of values.
-- Removing a `{{TAG}}` from the template removes its input field.
-- Variable names are case-sensitive.
+The footer counts Unicode code points in the **generated text**, including repeated values and nested flows. Tokens are an estimate of one per four characters, rounded up. Very large expansions stop with a warning instead of producing partial output.
 
-### Shared Variables
+## Manage flows and versions
 
-Use `{{SHARED:variable_name}}` for variables that persist across **all** flows. Update a shared variable in one flow and the change applies everywhere.
+- Use **+ New Flow** or the sidebar search to organize prompts. Double-click a flow or use the pencil beside its title to rename it. Drag to reorder. The duplicate and delete actions appear on the active flow and on hover or focus.
+- The selector above the editor shows the active template version. **New version** copies the current template, including recent edits, and selects the copy. On small screens use the plus button.
+- With two or more versions, **Compare versions** opens a read-only comparison. Choose the source and target versions to see line numbers, additions and removals. The active selection stays unchanged.
+- Edits apply immediately to the selected version. Use the pencil and trash buttons beside the selector to rename or delete it. Names must be nonempty and unique within the flow. Deletion requires confirmation and selects the preceding version when available. Every flow keeps at least one version.
+- **Input values belong to the flow.** Versions using the same local variable share its value. Switching to a version without that variable hides the field and retains the value. Duplicating a flow copies all versions and local values into an independent flow.
+- **Clear Inputs** clears local inputs across all versions of the current flow. Shared values stay intact. Clearing inputs or deleting a version or flow offers **Undo** for five seconds.
+- The template stays visible. Hover over the modification time or focus it with the keyboard to see the full date, time and GMT offset in your browser’s local time zone. Drag the bottom edge of a text area to resize it. Line numbers track logical lines.
 
-**Use cases:**
-- `{{SHARED:project_context}}` — define project context once, reuse in every flow.
-- `{{SHARED:style_guide}}` — a common style guide for all writing prompts.
+On wide screens drag the divider between the template and variables to change the split. Drag the sidebar edge to change its width between 150 and 400 pixels. Each divider remembers its position. Double-click it to reset. Narrower workspaces stack the panels. On mobile, open the flow drawer with the menu button. The **Focus mode** button near the theme picker hides the sidebar and variable panel while you write.
 
-Shared variables are visually distinguished with a blue left border and a "SHARED" / "GLOBAL" badge.
-
-### Flow Linking
-
-Use `{{TAB:FlowName}}` to embed the **generated output** of another flow into the current template. This enables prompt pipelines — chain flows together so the output of one feeds into another.
-
-**Example:**
-- Flow "Outline" generates a document outline.
-- Flow "Draft" contains `{{TAB:Outline}}` to include that outline as context.
-
-> Circular dependencies are detected and will show an error message instead of looping.
-
-### Preview
-
-Click **"Preview"** to see the fully assembled prompt in a modal before copying. The preview highlights:
-- **Unresolved variables** (yellow) — `{{TAG}}` placeholders that weren't filled in.
-- **Errors** (red) — circular dependencies or missing flow references.
-
-You can copy directly from the preview panel.
-
-### Generate & Copy
-
-Click **"Generate & Copy Prompt"** to:
-1. Resolve all `{{TAB:...}}` references recursively.
-2. Replace all `{{SHARED:...}}` with shared variable values.
-3. Replace all `{{LOCAL_VAR}}` with local variable values.
-4. If the system block is enabled, wrap with `SYSTEM:` / `USER:` labels.
-5. Copy the final assembled prompt to the clipboard.
-
----
-
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
-| **Ctrl+Enter** | Generate & Copy prompt |
-| **Ctrl+Shift+N** | Create a new flow |
-| **Escape** | Close modals and menus |
-| **Tab** (in editor) | Insert a tab character |
-| **Enter** (in editor) | Auto-indent based on current line |
+| Ctrl + Enter | Copy the active prompt or open Review if there are issues |
+| Ctrl + Space | Show template suggestions |
+| Ctrl + Shift + F | Toggle focus mode |
+| Ctrl + Shift + N | Create a flow when the browser passes the shortcut to the page |
+| ↑ / ↓ on a flow | Move focus between flows |
+| Alt + ↑ / ↓ on a flow | Reorder the flow |
+| Enter or Space on a flow | Select the flow |
+| F2 on a flow | Rename the flow |
+| ← / → on either divider | Resize the panels or sidebar |
+| Home / End on either divider | Move the divider to its minimum or maximum |
+| Tab inside an editor | Insert a tab character |
+| Escape followed by Tab, or Shift + Tab | Leave the editor |
+| Enter inside an editor | Continue the current indentation |
+| Escape | Dismiss suggestions, a dialog, a menu or the drawer, or exit focus mode |
 
----
+## Saving, backups and recovery
 
-## Menus
+Use the **theme picker** at the top right to choose **Miku Black**, **Miku Light**, **OLED Black** or **Light**. On mobile, tap the circular color swatch. Both black themes use pure black backgrounds. Your choice is saved in this browser.
 
-### Sidebar Menu (&#9776;)
+The **Settings** theme shortcut switches between the two Miku themes or between OLED Black and Light. Settings also contains language selection, help, export, import and reset. The **More options** button beside Generate downloads either the active template as Markdown or its resolved output as plain text.
 
-Click the **"Flows"** header in the sidebar to open the settings menu.
+Changes update the in-memory workspace immediately. The app saves after a 500 ms typing pause and flushes pending edits when changing selections or leaving the page. Check the save indicator. If browser storage is full or unavailable, export a copy before leaving. Browser storage depends on the browser profile and the location of the file. Export before moving the file or switching browsers.
 
-| Option | Description |
+If another tab changes the saved workspace, the stale tab pauses saving. Use **Export Config** in the warning to keep that tab’s edits, then **Load latest** to open the saved copy. The app also tries to keep conflicting edits as a local snapshot. It does not merge simultaneous edits.
+
+### Backups & recovery
+
+In **Settings → Backups & recovery**, save a manual snapshot, download a snapshot as importable JSON or restore it after confirmation. Restore replaces the entire workspace. The same list is available on the recovery screen if the main record becomes unreadable.
+
+The app retains up to five snapshots in this browser. During rapid edits it keeps the starting point and the immediately preceding saved draft, with additional checkpoints about a minute apart. The app also captures the state before deletion, clearing inputs, importing or restoring. Older snapshots may be removed sooner when storage is tight. Snapshots include template and input contents. Clearing the browser's storage or resetting the app removes them. Keep a downloaded copy for independent recovery.
+
+**Export without input values** includes all versions and removes local and shared values and their modification times from the file. Check the templates themselves before sharing.
+
+Version and input timestamps are saved and exported in UTC. The app displays each edit using the local offset in effect when it happened, including daylight saving changes. Older timestamps with an explicit GMT offset are converted on load or import. Unrecognized dates are preserved as supplied.
+
+**Export Config** downloads `studio_config_compact.json` with all versions, active selections, variables and timestamps. Each exported flow also includes a derived `template` string for older readers. Older apps only understand one template, may interpret escaped placeholders differently, and can discard version history when re-exporting.
+
+**Import Config** accepts legacy flow arrays, previous `{ tabs, sharedStore }` exports and versioned configurations. Review the summary before confirming. Import replaces the workspace. It does not merge flows. Export your existing workspace first if you want to keep it.
+
+### Upgrading from v12
+
+The first load converts each previous template into an active version. Enabled instructions and their original `SYSTEM:` and `USER:` headings become ordinary editable text in that version. Examples containing double braces are escaped to preserve literal output. If an old flow had disabled instructions, the original template stays active and **Recovered instructions** holds a separate copy with the instructions included.
+
+The app validates the conversion and verifies the new record after writing. It keeps the old workspace records untouched and uses the new record on subsequent loads. Keeping both can require additional browser storage. If existing data cannot be read safely, automatic saving pauses. **Download original data** preserves the raw storage records for recovery. This diagnostic file is distinct from an importable configuration export.
+
+| Storage key | Purpose |
 |---|---|
-| **Theme: Dark / Light** | Toggle between dark and light mode |
-| **Language: EN / ES** | Switch the UI between English and Spanish |
-| **Tutorial / Help** | Open the in-app tutorial with full feature documentation |
-| **Export Config** | Download all flows and shared variables as a JSON file |
-| **Import Config** | Load a previously exported JSON file to restore flows |
-| **Clear Studio Data** | Delete all app-specific flows, variables, and settings |
+| `modular_studio_v13` | Workspace with schema version, flows, active flow ID and shared values |
+| `modular_backups_v1` | Local workspace snapshots |
+| `editor_split_v1` | Preferred template panel percentage |
+| `modular_flows_v12`, `active_tab_id_v12`, `modular_shared_v12` | Original workspace retained after migration |
+| `theme_mode_v12`, `app_lang_v12`, `sidebar_width_v12` | Existing preferences |
 
-### Gear Menu (&#9881;)
+**Clear Studio Data** permanently removes both workspace generations, all local snapshots and these preferences after confirmation. It leaves unrelated browser data alone.
 
-Click the **&#9881;** button next to "Generate & Copy Prompt".
+## Development
 
-| Option | Description |
-|---|---|
-| **Download .md** | Save the current template as a Markdown file |
-| **Download Output (.txt)** | Save the fully resolved prompt as a text file |
-| **Copy Sys Only** | Copy just the system prompt to the clipboard |
-| **Clear Inputs** | Reset all variable values in the current flow (with 5-second undo) |
+The application uses HTML, CSS and vanilla JavaScript. Use tabs for code indentation. Playwright tests open the file in isolated browser contexts.
 
----
+```sh
+npm install
+npx playwright install chromium
+npm test
+```
 
-## Editor Features
+To use an installed Microsoft Edge browser, run the following in PowerShell.
 
-- **Line numbers** are shown alongside every text area.
-- **Tab key** inserts a tab character instead of moving focus.
-- **Enter key** auto-indents based on the current line's leading whitespace.
-- **Resize** any text area by dragging the bottom-right corner.
-- **Timestamps** — each field shows a "Modified" timestamp (GMT-5) indicating the last edit.
+```powershell
+$env:PLAYWRIGHT_CHANNEL = 'msedge'
+npm.cmd test
+```
 
----
-
-## Character & Token Counts
-
-The info bar at the bottom of the workspace shows:
-
-- **Sys** — character count of the system prompt.
-- **Tpl** — character count of the instruction template.
-- **Dynamic Vars** — combined character count of all variable inputs.
-- **Total Pipeline** — sum of all the above, plus approximate token count (~chars/4).
-
----
-
-## Toast Notifications
-
-Status messages (copied, saved, errors) appear as toast notifications in the top-right corner. They auto-dismiss after 3 seconds. Some toasts include an **Undo** button (e.g., after clearing inputs).
-
----
-
-## Data & Persistence
-
-- All data is stored in the browser's **localStorage**.
-- Data saves automatically on every keystroke (debounced at 500ms).
-- Storage keys use a `_v12` suffix for versioning.
-
-### Export / Import
-
-- **Export** creates a JSON file containing all flows and shared variables.
-- **Import** validates the file structure before applying:
-  - Checks that tabs have required fields (`id`, `name`, `template`, etc.)
-  - Shows a summary modal ("Found X flows and Y shared variables") before replacing data
-  - Adds default values for any missing fields (forward compatibility)
-  - Accepts both full format (`{ tabs: [...], sharedStore: {...} }`) and legacy array format (`[...]`)
-
-### Clear Studio Data
-
-Removes only app-specific localStorage keys (not all origin data) and resets to a single default flow. **This cannot be undone.**
-
----
-
-## Accessibility
-
-- Flow tabs use `<button>` elements with `role="tab"` and `aria-selected`
-- The tabs container has `role="tablist"`
-- Collapsible sections have `aria-expanded` and `aria-controls`
-- Modals have `role="dialog"` and `aria-modal="true"`
-- Focus returns to the trigger element when modals close
-- Modal confirm button receives focus on open
-- All interactive elements are keyboard-accessible
-
----
-
-## Responsive / Mobile
-
-On screens narrower than 768px:
-- The sidebar becomes a slide-in drawer toggled by a hamburger button
-- A top bar shows the current flow name
-- Layout stacks vertically
-- Buttons have larger touch targets (44px minimum)
-- The sidebar resize handle is hidden
-
----
-
-## Resizable Sidebar
-
-On desktop, drag the right edge of the sidebar to resize it (150px–400px). The width is saved in localStorage.
-
----
-
-## Internationalization (i18n)
-
-The app supports two languages:
-
-| Language | Code | Setting |
-|---|---|---|
-| English | `en` | Default |
-| Spanish | `es` | Toggle via sidebar menu |
-
-All UI labels, button text, modal messages, placeholders, status messages, tutorial content, and toast notifications are fully translated.
-
----
-
-## Technical Details
-
-- **Single HTML file** — no build step, no external dependencies.
-- **Zero network requests** — works fully offline.
-- **Vanilla JavaScript** — no frameworks or libraries.
-- **CSS custom properties** for theming (dark/light).
-- **Font:** Inter (system fallback), Cascadia Code (monospace editors).
-- **LocalStorage keys:**
-  - `modular_flows_v12` — flow data (tabs array)
-  - `active_tab_id_v12` — currently selected tab ID
-  - `theme_mode_v12` — `"dark"` or `"light"`
-  - `app_lang_v12` — `"en"` or `"es"`
-  - `modular_shared_v12` — shared variable store
-  - `sidebar_width_v12` — sidebar width in pixels
-
----
-
-## Browser Compatibility
-
-Works in any modern browser that supports:
-- ES6+ (template literals, arrow functions, destructuring)
-- `localStorage`
-- `navigator.clipboard.writeText`
-- CSS custom properties
-- `ResizeObserver`
-
-Tested in Chrome, Edge, Firefox, and Safari.
-
----
+The suite covers version editing and persistence, migration and recovery, import and export, flow management, output generation, accessibility controls and responsive layouts.
 
 ## License
 
