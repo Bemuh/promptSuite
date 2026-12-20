@@ -38,9 +38,11 @@ The footer counts Unicode code points in the **generated text**, including repea
 - Edits apply immediately to the selected version. Use the pencil and trash buttons beside the selector to rename or delete it. Names must be nonempty and unique within the flow. Deletion requires confirmation and selects the preceding version when available. Every flow keeps at least one version.
 - **Input values belong to the flow.** Versions using the same local variable share its value. Switching to a version without that variable hides the field and retains the value. Duplicating a flow copies all versions and local values into an independent flow.
 - **Clear Inputs** clears local inputs across all versions of the current flow. Shared values stay intact. Clearing inputs or deleting a version or flow offers **Undo** for five seconds.
-- The template stays visible. Hover over the modification time or focus it with the keyboard to see the full date, time and GMT offset in your browser’s local time zone. Drag the bottom edge of a text area to resize it. Line numbers track logical lines.
+- Hover over the template’s modification time or focus it with the keyboard to see the full date, time and GMT offset in your browser’s local time zone. Drag the bottom edge of a text area to resize it. Line numbers track logical lines.
 
-On wide screens drag the divider between the template and variables to change the split. Drag the sidebar edge to change its width between 150 and 400 pixels. Each divider remembers its position. Double-click it to reset. Narrower workspaces stack the panels. On mobile, open the flow drawer with the menu button. The **Focus mode** button near the theme picker hides the sidebar and variable panel while you write.
+On wide screens, **Variables** is on the left and **Template** is on the right. Drag the divider to change the split. Drag the sidebar edge to change its width between 150 and 400 pixels. Each divider remembers its position. Double-click it to reset. Narrower workspaces show the template above the variables. On mobile, open the flow drawer with the menu button.
+
+Select the template or a local or shared variable, then click **Focus mode** near the theme picker or press **Ctrl + Shift + F**. The selected editor fills the workspace. If you haven’t selected a field, the template opens by default. Press **Escape** to restore the panels and keep editing the same field.
 
 ## Keyboard shortcuts
 

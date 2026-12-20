@@ -21,19 +21,19 @@ test.describe('Workspace layout and keyboard behavior', () => {
 		}
 	});
 
-	test('wide layout keeps variables beside the editor and switches to a stack when space is limited', async ({ page }) => {
+	test('variables sit left of the wider template and stack below it on narrow screens', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await loadPage(page);
-		const editor = page.locator('.template-panel');
-		const variables = page.locator('#dynamic-inputs-container');
-		const left = (await editor.boundingBox())!;
-		const right = (await variables.boundingBox())!;
-		expect(left.width).toBeGreaterThan(right.width);
-		expect(left.x + left.width).toBeLessThan(right.x);
+		const left = (await page.locator('#variable-panel').boundingBox())!;
+		const divider = (await page.locator('#panel-divider').boundingBox())!;
+		const right = (await page.locator('.template-panel').boundingBox())!;
+		expect(right.width).toBeGreaterThan(left.width);
+		expect(left.x + left.width).toBeCloseTo(divider.x);
+		expect(divider.x + divider.width).toBeCloseTo(right.x);
 		await page.setViewportSize({ width: 900, height: 768 });
 		await expect.poll(() => page.evaluate(() => {
 			const top = document.querySelector('.template-panel')!.getBoundingClientRect();
-			const bottom = document.querySelector('#dynamic-inputs-container')!.getBoundingClientRect();
+			const bottom = document.querySelector('#variable-panel')!.getBoundingClientRect();
 			return bottom.top - top.bottom;
 		})).toBeGreaterThan(0);
 		await page.locator('#sidebar-resize-handle').press('ArrowRight');

@@ -382,18 +382,21 @@
 			min-height: 0;
 			overflow: auto;
 			display: grid;
-			grid-template-columns: clamp(385px, calc((100% - 20px) * var(--split, .65)), 100% - 330px) 20px minmax(0, 1fr);
+			grid-template-columns: clamp(310px, calc((100% - 20px) * var(--split, .35)), 100% - 405px) 20px minmax(0, 1fr);
 			grid-template-rows: minmax(376px, 1fr);
 			padding: 1px var(--space) 22px;
 		}
 		#panel-divider { cursor: col-resize; touch-action: none; display: grid; place-items: center; }
 		#panel-divider span { background: var(--edge); width: 3px; height: 38px; border-radius: 8px; pointer-events: none; }
 		#panel-divider:is(:hover, :focus-visible, .active) span { background: var(--accent); height: 58px; }
-		body.focus-mode :is(#nav-sidebar, #variable-panel, #mobile-hamburger-btn, #panel-divider, #tag-chips) { display: none; }
+		body.focus-mode :is(#nav-sidebar, #mobile-hamburger-btn, #panel-divider, #tag-chips, #variable-panel .panel-head),
+		body.focus-mode :is(.panel, .var-block):not(:has(.focus-target)) { display: none; }
 		body.focus-mode .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 1fr); }
-		body.focus-mode .template-editor { flex: 1; border-radius: 0 0 13px 13px; }
-		body.focus-mode .template-editor textarea { height: 100% !important; resize: none; }
-		body.focus-mode .template-panel { align-self: stretch; }
+		body.focus-mode #dynamic-inputs-container { display: flex; flex-direction: column; overflow: auto; }
+		body.focus-mode .var-block { display: flex; flex-direction: column; flex: 1; margin-top: 0; }
+		body.focus-mode .editor-wrapper { flex: 1; }
+		body.focus-mode .template-editor { border-radius: 0 0 13px 13px; }
+		body.focus-mode .editor-wrapper textarea { height: 100% !important; resize: none; }
 		.panel {
 			display: flex;
 			flex-direction: column;
@@ -469,6 +472,8 @@
 			overflow-wrap: break-word;
 		}
 		.line-numbers {
+			/* Let the textarea set the height, including when switching focus mode. */
+			contain: size;
 			border-right: 1px solid var(--line);
 			text-align: right;
 			color: var(--muted);
@@ -553,8 +558,8 @@
 		#suggestions .linked { color: var(--green); }
 		#suggestions small { font: 11px "Segoe UI", sans-serif; color: var(--muted); flex: none; }
 		.template-editor .line-numbers { width: max(46px, calc(var(--digits, 1) * 1ch + 32px)); font-size: 15px; }
-		.template-panel:has(.template-editor textarea[style*="height"]) { align-self: start; }
-		.template-editor:has(textarea[style*="height"]) { flex: none; }
+		body:not(.focus-mode) .template-panel:has(.template-editor textarea[style*="height"]) { align-self: start; }
+		body:not(.focus-mode) .template-editor:has(textarea[style*="height"]) { flex: none; }
 		.tag-chips-container {
 			display: flex;
 			flex-wrap: wrap;
@@ -692,7 +697,8 @@
 		.toast-close { margin-left: auto; }
 
 		@container (max-width: 925px) {
-			.workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 16px; }
+			.workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 16px; reading-flow: grid-rows; }
+			.template-panel { order: -1; }
 			#panel-divider { display: none; }
 			#save-warning { flex-wrap: wrap; }
 			.totals { flex-direction: column; align-items: start; }
@@ -850,6 +856,17 @@
 			<button id="backup" class="outlined" data-text="export"></button>
 		</div>
 		<div class="workspace" id="workspace" role="region" data-label="workspace">
+			<section class="panel" id="variable-panel" aria-labelledby="variables-heading">
+				<div class="panel-head">
+					<i data-icon="sliders"></i>
+					<h2 id="variables-heading" data-text="variables"></h2>
+					<span class="count" id="var-count"></span>
+					<button id="clear-inputs" class="icon-btn" data-icon="reset" data-label="clear"></button>
+				</div>
+				<div id="dynamic-inputs-container"></div>
+			</section>
+			<div id="panel-divider" role="separator" tabindex="0" aria-orientation="vertical" data-label="resizePanels"
+				aria-controls="variable-panel" aria-valuemin="25" aria-valuemax="55" aria-valuenow="35"><span></span></div>
 			<section class="panel template-panel" aria-labelledby="template-heading">
 				<div class="panel-head version-bar">
 					<h2 id="template-heading"><i data-icon="code"></i><span data-text="template"></span></h2>
@@ -870,17 +887,6 @@
 					<pre id="syntax" aria-hidden="true"></pre>
 				</div>
 				<div id="tag-chips" class="tag-chips-container"></div>
-			</section>
-			<div id="panel-divider" role="separator" tabindex="0" aria-orientation="vertical" data-label="resizePanels"
-				aria-valuemin="45" aria-valuemax="75" aria-valuenow="65"><span></span></div>
-			<section class="panel" id="variable-panel" aria-labelledby="variables-heading">
-				<div class="panel-head">
-					<i data-icon="sliders"></i>
-					<h2 id="variables-heading" data-text="variables"></h2>
-					<span class="count" id="var-count"></span>
-					<button id="clear-inputs" class="icon-btn" data-icon="reset" data-label="clear"></button>
-				</div>
-				<div id="dynamic-inputs-container"></div>
 			</section>
 		</div>
 		<footer class="action-bar">
@@ -994,7 +1000,7 @@
 				tutorial: [
 					['Flows', 'Use New Flow to add a workspace. Double-click a flow or press F2 to rename it. Drag to reorder, or use Alt + ↑ / ↓ on a flow. Duplicating a flow copies all its versions.'],
 					['Versions', 'New version copies the active template. Compare versions shows line changes between any two templates without switching the active version. All versions share local values. Clear Inputs affects them all.'],
-					['Editor', 'Type {{ or press Ctrl + Space for suggestions. Use the arrow keys and Enter or Tab to insert one. Drag the divider to resize the panels or double-click to reset. Focus mode hides the sidebar and inputs until you press Escape.'],
+					['Editor', 'Type {{ or press Ctrl + Space for suggestions. Use the arrow keys and Enter or Tab to insert one. Drag the divider to resize the panels or double-click to reset. Select the template or a variable and press Ctrl + Shift + F to expand it in Focus mode. Press Escape to restore the panels.'],
 					['Variables and links', 'Use {{NAME}} for a local input, {{SHARED:context}} for a value shared across flows, or {{TAB:FlowName}} for the active output of another flow. Click a variable chip to focus its input. Use \\{{NAME}} for a literal example.'],
 					['Preview and copy', 'Values are inserted literally. Review highlights missing inputs and broken or circular links. Select a warning to jump to its source or choose Copy anyway. The footer counts the assembled prompt. Token counts are estimates.'],
 					['Saving and backups', 'Backups & recovery stores up to five local snapshots. Restore replaces the entire workspace. Download a copy for safekeeping. If another tab changes the workspace, export your edits here before choosing Load latest.'],
@@ -1052,7 +1058,7 @@
 				tutorial: [
 					['Flujos', 'Usa Nuevo Flujo para crear un espacio de trabajo. Haz doble clic en un flujo o pulsa F2 para renombrarlo. Arrástralo o usa Alt + ↑ / ↓ para cambiar el orden. Al duplicarlo se copian todas sus versiones.'],
 					['Versiones', 'Nueva versión copia la plantilla activa. Comparar versiones muestra las líneas modificadas sin cambiar la versión activa. Las versiones comparten los valores locales. Limpiar campos afecta a todas ellas.'],
-					['Editor', 'Escribe {{ o pulsa Ctrl + Espacio para ver sugerencias. Usa las flechas y pulsa Entrar o Tab para insertar una. Arrastra el separador para ajustar los paneles o haz doble clic para restablecerlos. El modo de concentración oculta la barra lateral y los campos hasta que pulses Escape.'],
+					['Editor', 'Escribe {{ o pulsa Ctrl + Espacio para ver sugerencias. Usa las flechas y pulsa Entrar o Tab para insertar una. Arrastra el separador para ajustar los paneles o haz doble clic para restablecerlos. Selecciona la plantilla o una variable y pulsa Ctrl + Mayús + F para ampliarla en el modo de concentración. Pulsa Escape para restaurar los paneles.'],
 					['Variables y enlaces', 'Usa {{NOMBRE}} para un campo local, {{SHARED:contexto}} para compartir un valor entre flujos o {{TAB:Flujo}} para incluir el resultado activo de otro flujo. Pulsa una etiqueta para ir al campo. Usa \\{{NOMBRE}} para escribir un ejemplo literal.'],
 					['Vista previa y copia', 'Los valores se insertan literalmente. Revisar muestra campos vacíos y enlaces rotos o circulares. Pulsa un aviso para ir al origen o elige Copiar de todos modos. El pie de página cuenta los caracteres del resultado y estima los tokens.'],
 					['Guardado y copias', 'Copias y recuperación guarda hasta cinco copias locales. Restaurar reemplaza todos los datos del espacio de trabajo. Descarga una copia para conservarla. Si otra pestaña cambia los datos, exporta los cambios antes de pulsar Recargar.'],
@@ -1597,6 +1603,7 @@
 		const modal = $('modal-overlay');
 		const editor = $('template');
 		const mobile = matchMedia('(max-width: 768px)');
+		let selectedEditor = editor;
 		let dialogSubmit, dialogTrigger;
 
 		function toast(message, undo) {
@@ -1841,6 +1848,7 @@
 
 		function loadTemplate() {
 			clearTimeout(extractTimer);
+			selectEditor(editor);
 			const flow = currentFlow();
 			renderVersions();
 			editor.value = activeVersion(flow).template;
@@ -1853,6 +1861,7 @@
 			renderVariables();
 			$('workspace').scrollTop = 0;
 			$('dynamic-inputs-container').scrollTop = 0;
+			if (inFocusMode()) editor.focus({ preventScroll: true });
 		}
 
 		function updateTitle() {
@@ -2136,6 +2145,7 @@
 
 		function focusIssue({ flow, part, type }) {
 			closeDialog();
+			if (inFocusMode() && (type !== 'linked' || selectedEditor !== editor)) setFocusMode(false);
 			if (flow !== currentFlow()) {
 				resetSearch();
 				switchFlow(flow.id);
@@ -2147,7 +2157,6 @@
 				const marker = syntaxPosition(start);
 				if (marker) editor.scrollTop += marker.top - editor.getBoundingClientRect().top - editor.clientHeight / 2;
 			} else {
-				if (inFocusMode()) setFocusMode(false);
 				renderVariables(true);
 				const input = [...document.querySelectorAll('.dynamic-input')].find(field => field.dataset.var === part.key);
 				input?.focus();
@@ -2216,6 +2225,9 @@
 			}
 			if (onlyChanges && keys.size === chips.childElementCount &&
 				[...keys].every((key, i) => chips.children[i].textContent === '{{' + key + '}}')) return;
+			// A pending template edit can rebuild the inputs after the user has selected one.
+			const previousEditor = selectedEditor;
+			const wasFocused = document.activeElement === previousEditor;
 			lineObserver.disconnect();
 			lineObserver.observe(editor);
 			container.replaceChildren();
@@ -2244,6 +2256,10 @@
 				field.dataset.var = key;
 				field.setAttribute('aria-describedby', 'editor-hint');
 				field.value = store.vars[name] ?? '';
+				if (key === previousEditor.dataset.var) {
+					field.setSelectionRange(previousEditor.selectionStart, previousEditor.selectionEnd, previousEditor.selectionDirection);
+					selectEditor(field);
+				}
 				title.htmlFor = field.id;
 				const modified = element('div', 'mod-label');
 				showTimestamp(modified, store.ts[name]);
@@ -2265,6 +2281,8 @@
 			}
 			fields.sort((a, b) => Number(b.shared) - Number(a.shared));
 			for (const { block } of fields) container.append(block);
+			if (!selectedEditor.isConnected) selectEditor(editor);
+			if (previousEditor !== selectedEditor && (wasFocused || inFocusMode())) revealEditor(selectedEditor);
 			if (!fields.length) {
 				const empty = element('div', 'empty');
 				empty.append(element('strong', '', t.empty), element('p', '', t.emptyHint));
@@ -2433,7 +2451,6 @@
 			for (const { target, contentRect } of entries) {
 				if (target === editor) syncSyntax();
 				target.previousElementSibling.style.setProperty('--text-width', contentRect.width + 'px');
-				target.previousElementSibling.style.height = target.offsetHeight + 'px';
 				target.previousElementSibling.scrollTop = target.scrollTop;
 			}
 		});
@@ -2457,6 +2474,7 @@
 
 		function bindEditor(field) {
 			let releaseTab = false;
+			field.addEventListener('focus', () => selectEditor(field));
 			field.addEventListener('keydown', e => {
 				if (field === editor && handleCompletion(e)) return;
 				if (e.key === 'Escape') {
@@ -2574,9 +2592,9 @@
 			const before = divider.previousElementSibling.getBoundingClientRect();
 			const after = divider.nextElementSibling.getBoundingClientRect();
 			const width = before.width + after.width;
-			const min = divider.offsetWidth ? Math.max(45, Math.ceil(38500 / width)) : 45;
-			const max = divider.offsetWidth ? Math.min(75, Math.floor(100 - 31000 / width)) : 75;
-			const percent = Math.max(min, Math.min(max, Math.round(Number(value) || 65)));
+			const min = divider.offsetWidth ? Math.max(25, Math.ceil(31000 / width)) : 25;
+			const max = divider.offsetWidth ? Math.min(55, Math.floor(100 - 38500 / width)) : 55;
+			const percent = Math.max(min, Math.min(max, Math.round(value)));
 			divider.setAttribute('aria-valuemin', min);
 			divider.setAttribute('aria-valuemax', max);
 			divider.setAttribute('aria-valuenow', percent);
@@ -2585,7 +2603,7 @@
 			return percent;
 		}
 
-		function bindDivider(handle, key, update, pointerValue, step, initial) {
+		function bindDivider(handle, persist, update, pointerValue, step, initial) {
 			handle.onpointerdown = e => {
 				if (e.button !== 0) return;
 				handle.setPointerCapture(e.pointerId);
@@ -2597,26 +2615,49 @@
 			};
 			handle.onlostpointercapture = () => {
 				handle.classList.remove('active');
-				savePreference(key, handle.getAttribute('aria-valuenow'));
+				persist(handle.getAttribute('aria-valuenow'));
 			};
-			handle.ondblclick = () => savePreference(key, update(initial));
+			handle.ondblclick = () => persist(update(initial));
 			handle.onkeydown = e => {
 				const current = Number(handle.getAttribute('aria-valuenow'));
 				const next = { ArrowRight: current + step, ArrowLeft: current - step, Home: -Infinity, End: Infinity };
 				if (!Object.hasOwn(next, e.key)) return;
 				e.preventDefault();
-				savePreference(key, update(next[e.key]));
+				persist(update(next[e.key]));
 			};
 		}
 
 		function bindResize() {
-			bindDivider($('sidebar-resize-handle'), PREFS[2], setWidth, e => e.clientX, 10, 264);
+			bindDivider($('sidebar-resize-handle'), value => savePreference(PREFS[2], value), setWidth, e => e.clientX, 10, 264);
 			const divider = $('panel-divider');
-			bindDivider(divider, PREFS[3], setSplit, e => {
+			// The divider measures the left panel, but saved splits represent the template width.
+			bindDivider(divider, value => savePreference(PREFS[3], 100 - value), setSplit, e => {
 				const before = divider.previousElementSibling.getBoundingClientRect();
 				const after = divider.nextElementSibling.getBoundingClientRect();
 				return (e.clientX - before.left - divider.offsetWidth / 2) * 100 / (before.width + after.width);
-			}, 2, 65);
+			}, 2, 35);
+		}
+
+		// Keep the last editor selected when focus moves to the toolbar or a dialog.
+		function selectEditor(field) {
+			selectedEditor.classList.remove('focus-target');
+			selectedEditor = field;
+			field.classList.add('focus-target');
+		}
+
+		function revealEditor(field) {
+			(field.closest('.var-block') || field).scrollIntoView({ block: 'nearest' });
+			if (field.scrollHeight <= field.clientHeight) {
+				field.focus({ preventScroll: true });
+				return;
+			}
+			// After text rewraps, let native focus scroll to the caret before restoring the selection.
+			const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = field;
+			const caret = direction === 'backward' ? start : end;
+			field.blur();
+			if (start !== end) field.setSelectionRange(caret, caret);
+			field.focus();
+			if (start !== end) field.setSelectionRange(start, end, direction);
 		}
 
 		const inFocusMode = () => document.body.classList.contains('focus-mode');
@@ -2628,7 +2669,7 @@
 			toggle.setAttribute('aria-pressed', String(enabled));
 			toggle.replaceChildren(icon(enabled ? 'contract' : 'expand'));
 			label(toggle, enabled ? t.leaveFocus : t.focusMode);
-			editor.focus({ preventScroll: true });
+			revealEditor(selectedEditor);
 		}
 
 		const pairedTheme = {
@@ -2794,7 +2835,7 @@
 			try {
 				lang = localStorage.getItem(PREFS[1]) === 'es' ? 'es' : 'en';
 				setWidth(localStorage.getItem(PREFS[2]));
-				setSplit(localStorage.getItem(PREFS[3]));
+				setSplit(100 - (Number(localStorage.getItem(PREFS[3])) || 65));
 				translate(localStorage.getItem(PREFS[0]));
 				studio = readWorkspace();
 			} catch {

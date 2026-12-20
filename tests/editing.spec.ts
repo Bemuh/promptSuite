@@ -107,15 +107,19 @@ test('resize panels by mouse or keyboard, persist and reset the split', async ({
 	const initial = (await panel.boundingBox())!.width;
 	await page.mouse.move(box.x + 10, box.y + 140);
 	await page.mouse.down();
-	await page.mouse.move(box.x - 120, box.y + 140, { steps: 4 });
+	await page.mouse.move(box.x + 140, box.y + 140, { steps: 4 });
 	await page.mouse.up();
 	const moved = (await panel.boundingBox())!.width;
 	expect(moved).toBeLessThan(initial - 100);
-	await handle.press('ArrowLeft');
+	await handle.press('ArrowRight');
 	const keyboard = (await panel.boundingBox())!.width;
 	expect(keyboard).toBeLessThan(moved);
+	const savedTemplateWidth = await page.evaluate(() => Number(localStorage.getItem('editor_split_v1')));
+	expect(savedTemplateWidth).toBe(100 - Number(await handle.getAttribute('aria-valuenow')));
 	await page.reload();
 	expect((await panel.boundingBox())!.width).toBeCloseTo(keyboard);
+	await handle.press('ArrowLeft');
+	expect((await panel.boundingBox())!.width).toBeCloseTo(moved);
 	await handle.dblclick();
 	expect((await panel.boundingBox())!.width).toBeCloseTo(initial);
 	await page.setViewportSize({ width: 768, height: 720 });
@@ -141,6 +145,97 @@ test('focus mode keeps selection and edits, restores the panels and enables issu
 	await page.locator('.preview-warning').click();
 	await expect(page.locator('[data-var="FIRST"]')).toBeFocused();
 	await expect(page.locator('#focus-mode')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the focus button expands only the selected variable and preserves its text selection', async ({ page }) => {
+	await loadPageWithData(page, {
+		tabs: [defaultTab({ template: '{{FIRST}} {{TEXT}}', vars: { TEXT: 'Hello world' } })],
+	});
+	const field = page.locator('[data-var="TEXT"]');
+	const toggle = page.locator('#focus-mode');
+	await field.focus();
+	await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(6, 11));
+	await toggle.click();
+	await expect(field).toBeFocused();
+	await expect(page.locator('.template-panel')).toBeHidden();
+	await expect(page.locator('[data-var="FIRST"]')).toBeHidden();
+	await expect(page.locator('#nav-sidebar')).toBeHidden();
+	await expect(page.locator('#panel-divider')).toBeHidden();
+	await expect(page.locator('.var-name:visible')).toHaveText('TEXT');
+	const expanded = (await field.boundingBox())!;
+	expect(expanded.width).toBeGreaterThan(1000);
+	expect(expanded.height).toBeGreaterThan(400);
+	await page.keyboard.type('there');
+	await page.keyboard.press('Escape');
+	await expect(field).toBeFocused();
+	await expect(field).toHaveValue('Hello there');
+	await expect(page.locator('[data-var="FIRST"]')).toBeVisible();
+	await expect(page.locator('#panel-divider')).toBeVisible();
+	await page.locator('#template').click();
+	await toggle.click();
+	await expect(page.locator('#template')).toBeFocused();
+	await expect(page.locator('#variable-panel')).toBeHidden();
+});
+
+test('a long variable keeps the selected text in view when leaving focus mode', async ({ page }) => {
+	await loadPage(page);
+	const field = page.locator('.dynamic-input').last();
+	const value = 'Words that wrap when the variable panel gets narrower. '.repeat(100);
+	await field.fill(value);
+	await field.press('Control+End');
+	await field.press('Shift+ArrowLeft');
+	await page.keyboard.press('Control+Shift+f');
+	await page.keyboard.press('Escape');
+	await expect(field).toBeFocused();
+	await expect.poll(() => field.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(25);
+	await page.keyboard.type('!');
+	await expect(field).toHaveValue(value.slice(0, -1) + '!');
+});
+
+test('focus mode follows a shared variable chip on mobile and can jump to a broken link', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await loadPageWithData(page, {
+		tabs: [defaultTab({ template: '{{TEXT}} {{SHARED:style}} {{TAB:Missing}}' })],
+	});
+	const field = page.locator('[data-var="SHARED:style"]');
+	await page.locator('.tag-chip.shared').click();
+	await page.keyboard.press('Control+Shift+f');
+	await expect(field).toBeFocused();
+	await expect(field).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('.shared-var-badge')).toBeVisible();
+	await expect(page.locator('.editor:visible')).toHaveCount(1);
+	await page.keyboard.type('Concise');
+	await page.setViewportSize({ width: 390, height: 540 });
+	await expect(field).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('.shared-var-block .mod-label')).toBeInViewport({ ratio: 1 });
+	await page.locator('#focus-mode').click();
+	await expect(field).toBeFocused();
+	await expect(field).toBeInViewport({ ratio: 1 });
+	await expect(field).toHaveValue('Concise');
+	await page.locator('#focus-mode').click();
+	await page.locator('#review-issues').click();
+	await page.locator('.preview-warning.error-tag').click();
+	await expect(page.locator('#template')).toBeFocused();
+	await expect(page.locator('#focus-mode')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a pending variable refresh keeps focus by name and a new flow defaults to the template', async ({ page }) => {
+	await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+	await loadPageWithData(page, { tabs: [defaultTab({ template: '{{A}} {{B}}', vars: { B: 'Hello world' } })] });
+	await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+	await page.locator('#template').fill('{{B}} {{C}}');
+	const field = page.locator('[data-var="B"]');
+	await field.focus();
+	await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(6, 11));
+	await page.keyboard.press('Control+Shift+f');
+	await page.clock.fastForward(300);
+	await expect(page.locator('[data-var="C"]')).toHaveCount(1);
+	await expect(field).toBeFocused();
+	await page.keyboard.type('again');
+	await expect(field).toHaveValue('Hello again');
+	await page.keyboard.press('Control+Shift+n');
+	await expect(page.locator('#template')).toBeFocused();
+	await expect(page.locator('#variable-panel')).toBeHidden();
 });
 
 test('logo and favicon are the same letter-free paths in every theme', async ({ page }) => {
