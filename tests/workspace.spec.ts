@@ -42,6 +42,89 @@ test.describe('Workspace layout and keyboard behavior', () => {
 		expect((await page.locator('#nav-sidebar').boundingBox())!.width).toBe(width);
 	});
 
+	test('hiding the template fills the workspace with all variables and restores the saved split', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await loadPageWithData(page, {
+			tabs: [defaultTab({ template: '{{SHARED:style}} {{TEXT}}', vars: { TEXT: 'Hello world' } })],
+		});
+		const variables = page.locator('#variable-panel');
+		const template = page.locator('#template-panel');
+		const divider = page.locator('#panel-divider');
+		const field = page.locator('[data-var="TEXT"]');
+		await divider.press('ArrowRight');
+		const left = (await variables.boundingBox())!;
+		const right = (await template.boundingBox())!;
+		const originalHeight = (await field.boundingBox())!.height;
+		await field.focus();
+		await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(6, 11));
+		await page.getByRole('button', { name: 'Hide template' }).click();
+		const show = page.getByRole('button', { name: 'Show template' });
+		await expect(show).toHaveAttribute('aria-expanded', 'false');
+		await expect(template).toBeHidden();
+		await expect(divider).toBeHidden();
+		await expect(page.locator('#nav-sidebar')).toBeVisible();
+		await expect(page.locator('.dynamic-input:visible')).toHaveCount(2);
+		const full = (await variables.boundingBox())!;
+		expect(full.x).toBe(left.x);
+		expect(full.x + full.width).toBeCloseTo(right.x + right.width);
+		expect((await field.boundingBox())!.height).toBeGreaterThan(originalHeight);
+
+		await page.locator('#focus-mode').click();
+		await expect(field).toBeFocused();
+		await expect(page.locator('.shared-var-block')).toBeHidden();
+		await page.keyboard.type('there');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.shared-var-block')).toBeVisible();
+		await expect(template).toBeHidden();
+		await page.reload();
+		await expect(template).toBeHidden();
+		await expect(field).toHaveValue('Hello there');
+		await show.press('Enter');
+		await expect(page.getByRole('button', { name: 'Hide template' })).toHaveAttribute('aria-expanded', 'true');
+		await expect(divider).toBeVisible();
+		expect((await variables.boundingBox())!.width).toBeCloseTo(left.width);
+		await page.reload();
+		await expect(template).toBeVisible();
+	});
+
+	test('the template stays available for new flows without losing the layout preference', async ({ page }) => {
+		await loadPageWithData(page, { tabs: [defaultTab({ template: '{{TEXT}}' })] });
+		await page.locator('#toggle-template').click();
+		await page.locator('#focus-mode').click();
+		await expect(page.locator('[data-var="TEXT"]')).toBeFocused();
+		await page.keyboard.press('Escape');
+		await page.locator('#add-tab-action').click();
+		await expect(page.locator('#template')).toBeVisible();
+		await expect(page.locator('#toggle-template')).toBeDisabled();
+		await page.locator('#template').fill('Draft {{NEW}}');
+		await expect(page.locator('#toggle-template')).toBeEnabled();
+		await expect(page.locator('#template')).toBeFocused();
+		await page.locator('#new-version').click();
+		await page.locator('#name-input').press('Enter');
+		await expect(page.locator('#template')).toBeVisible();
+		await page.locator('.tab-label').first().click();
+		await expect(page.locator('#template')).toBeHidden();
+		await expect(page.locator('[data-var="TEXT"]')).toBeVisible();
+	});
+
+	test('mobile users can scroll through variables and open a hidden template from Review', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 640 });
+		await loadPageWithData(page, {
+			tabs: [defaultTab({ template: '{{A}} {{B}} {{C}} {{D}} {{E}} {{TAB:Missing}}' })], lang: 'es',
+		});
+		await page.getByRole('button', { name: 'Ocultar plantilla' }).click();
+		await expect(page.locator('#template')).toBeHidden();
+		await page.locator('[data-var="E"]').fill('Last value');
+		await expect(page.locator('[data-var="E"]')).toBeInViewport();
+		await expect(page.getByRole('button', { name: 'Mostrar plantilla' })).toBeInViewport({ ratio: 1 });
+		await page.locator('#review-issues').click();
+		await page.locator('.preview-warning.error-tag').click();
+		const editor = page.locator('#template');
+		await expect(editor).toBeFocused();
+		await expect(editor).toBeInViewport();
+		expect(await editor.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('{{TAB:Missing}}');
+	});
+
 	for (const [width, lang, theme] of [[320, 'es', 'light'], [390, 'en', 'dark'], [768, 'es', 'dark']] as const) {
 		test('mobile controls and wrapped text at ' + width + 'px', async ({ page }) => {
 			await page.setViewportSize({ width, height: 800 });

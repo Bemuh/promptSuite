@@ -359,7 +359,8 @@
 		.save-status[data-state="saving"] .icon { color: var(--muted); }
 		.save-status:is([data-state="unsaved"], [data-state="conflict"]),
 		.save-status:is([data-state="unsaved"], [data-state="conflict"]) .icon { color: var(--warning); }
-		#focus-mode[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }
+		#toggle-template { flex: none; font-size: 13px; gap: 7px; padding-inline: 10px; }
+		#focus-mode[aria-pressed="true"], #toggle-template[aria-expanded="false"] { color: var(--accent); background: var(--accent-bg); }
 		#theme-picker { padding: 0 10px; font-size: 13px; gap: 8px; }
 		#theme-picker .icon { width: 14px; color: var(--muted); }
 		.theme-swatch {
@@ -389,11 +390,16 @@
 		#panel-divider { cursor: col-resize; touch-action: none; display: grid; place-items: center; }
 		#panel-divider span { background: var(--edge); width: 3px; height: 38px; border-radius: 8px; pointer-events: none; }
 		#panel-divider:is(:hover, :focus-visible, .active) span { background: var(--accent); height: 58px; }
-		body.focus-mode :is(#nav-sidebar, #mobile-hamburger-btn, #panel-divider, #tag-chips, #variable-panel .panel-head),
+		body.variables-only :is(.template-panel, #panel-divider),
+		body.focus-mode :is(#nav-sidebar, #mobile-hamburger-btn, #toggle-template, #panel-divider, #tag-chips, #variable-panel .panel-head),
 		body.focus-mode :is(.panel, .var-block):not(:has(.focus-target)) { display: none; }
-		body.focus-mode .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 1fr); }
-		body.focus-mode #dynamic-inputs-container { display: flex; flex-direction: column; overflow: auto; }
-		body.focus-mode .var-block { display: flex; flex-direction: column; flex: 1; margin-top: 0; }
+		body:is(.variables-only, .focus-mode) .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 1fr); }
+		body:is(.variables-only, .focus-mode) #dynamic-inputs-container { display: flex; flex-direction: column; overflow: auto; }
+		body:is(.variables-only, .focus-mode) .var-block { display: flex; flex-direction: column; flex: 1 0 auto; }
+		body.variables-only:not(.focus-mode) .var-block:has(textarea[style*="height"]) { flex: none; }
+		body.variables-only .editor-wrapper { flex: 1 0 auto; }
+		body.variables-only .dynamic-input { height: auto; min-height: 138px; }
+		body.focus-mode .var-block { margin-top: 0; }
 		body.focus-mode .editor-wrapper { flex: 1; }
 		body.focus-mode .template-editor { border-radius: 0 0 13px 13px; }
 		body.focus-mode .editor-wrapper textarea { height: 100% !important; resize: none; }
@@ -699,6 +705,7 @@
 		@container (max-width: 925px) {
 			.workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 16px; reading-flow: grid-rows; }
 			.template-panel { order: -1; }
+			#toggle-template .icon { transform: rotate(-90deg); }
 			#panel-divider { display: none; }
 			#save-warning { flex-wrap: wrap; }
 			.totals { flex-direction: column; align-items: start; }
@@ -709,8 +716,9 @@
 		}
 		@container (max-width: 680px) {
 			.top-bar { min-height: 62px; gap: 4px; }
-			#theme-picker { width: 44px; height: 44px; margin-left: 6px; }
-			#theme-name, #theme-picker .icon { display: none; }
+			#theme-picker, #toggle-template { width: 44px; height: 44px; }
+			#theme-picker { margin-left: 6px; }
+			#theme-name, #theme-picker .icon, #toggle-template span { display: none; }
 			h1 { font-size: 18px; }
 			.action-bar { gap: 8px; padding-block: 10px; }
 			.totals { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 4px 6px; }
@@ -751,6 +759,9 @@
 			#template-heading:has(~ .version-actions #compare-versions:not([hidden])) { position: absolute; clip-path: inset(50%); width: 1px; }
 		}
 		@container (max-width: 355px) {
+			.flow-heading { gap: 0; }
+			.top-bar { gap: 2px; }
+			#theme-picker { margin-left: 0; }
 			.version-bar { padding-inline: 8px 4px; gap: 2px; }
 			#template-heading { margin-right: 6px; font-size: 13px; }
 			.version-actions { gap: 0; }
@@ -836,6 +847,7 @@
 				<button id="rename-flow" class="icon-btn" data-label="renameFlow" data-icon="edit"></button>
 			</div>
 			<div id="save-state" class="save-status" role="status"></div>
+			<button type="button" class="outlined" id="toggle-template" aria-controls="template-panel" aria-expanded="true"></button>
 			<button type="button" class="icon-btn" id="focus-mode" aria-pressed="false" data-label="focusMode" data-icon="expand"></button>
 			<div class="menu-container">
 				<button id="theme-picker" class="menu-trigger outlined" aria-expanded="false" aria-controls="theme-menu">
@@ -867,7 +879,7 @@
 			</section>
 			<div id="panel-divider" role="separator" tabindex="0" aria-orientation="vertical" data-label="resizePanels"
 				aria-controls="variable-panel" aria-valuemin="25" aria-valuemax="55" aria-valuenow="35"><span></span></div>
-			<section class="panel template-panel" aria-labelledby="template-heading">
+			<section class="panel template-panel" id="template-panel" aria-labelledby="template-heading">
 				<div class="panel-head version-bar">
 					<h2 id="template-heading"><i data-icon="code"></i><span data-text="template"></span></h2>
 					<select id="version-select" data-label="activeVersion"></select>
@@ -968,6 +980,7 @@
 				missing: 'Empty inputs', broken: 'Link errors', unknown: 'Flow not found', circular: 'Circular dependency',
 				tooLarge: 'Linked output is too large. Shorten the template or remove repeated links.', jump: 'Go to source',
 				focusMode: 'Focus mode', leaveFocus: 'Exit focus mode', resizePanels: 'Resize template and variables',
+				hideTemplate: 'Hide template', showTemplate: 'Show template',
 				compare: 'Compare versions', from: 'From', to: 'To', additions: 'Added lines', removals: 'Removed lines', same: 'The templates are identical.',
 				suggestions: 'Variables and flows', flowNameError: 'Use a unique flow name without braces.',
 				conflict: 'Another tab changed this workspace. Saving is paused. Export your edits before reloading.',
@@ -1000,7 +1013,7 @@
 				tutorial: [
 					['Flows', 'Use New Flow to add a workspace. Double-click a flow or press F2 to rename it. Drag to reorder, or use Alt + ↑ / ↓ on a flow. Duplicating a flow copies all its versions.'],
 					['Versions', 'New version copies the active template. Compare versions shows line changes between any two templates without switching the active version. All versions share local values. Clear Inputs affects them all.'],
-					['Editor', 'Type {{ or press Ctrl + Space for suggestions. Use the arrow keys and Enter or Tab to insert one. Drag the divider to resize the panels or double-click to reset. Select the template or a variable and press Ctrl + Shift + F to expand it in Focus mode. Press Escape to restore the panels.'],
+					['Editor', 'Type {{ or press Ctrl + Space for suggestions. Use the arrow keys and Enter or Tab to insert one. Drag the divider to resize the panels or double-click to reset. Choose Hide template to give all variables the full workspace. Show template restores the split. Select the template or a variable and press Ctrl + Shift + F to expand it in Focus mode. Press Escape to restore the panels.'],
 					['Variables and links', 'Use {{NAME}} for a local input, {{SHARED:context}} for a value shared across flows, or {{TAB:FlowName}} for the active output of another flow. Click a variable chip to focus its input. Use \\{{NAME}} for a literal example.'],
 					['Preview and copy', 'Values are inserted literally. Review highlights missing inputs and broken or circular links. Select a warning to jump to its source or choose Copy anyway. The footer counts the assembled prompt. Token counts are estimates.'],
 					['Saving and backups', 'Backups & recovery stores up to five local snapshots. Restore replaces the entire workspace. Download a copy for safekeeping. If another tab changes the workspace, export your edits here before choosing Load latest.'],
@@ -1026,6 +1039,7 @@
 				missing: 'Campos vacíos', broken: 'Errores de enlace', unknown: 'Flujo no encontrado', circular: 'Dependencia circular',
 				tooLarge: 'El resultado es demasiado largo. Acorta la plantilla o elimina enlaces repetidos.', jump: 'Ir al origen',
 				focusMode: 'Modo de concentración', leaveFocus: 'Salir del modo de concentración', resizePanels: 'Ajustar plantilla y variables',
+				hideTemplate: 'Ocultar plantilla', showTemplate: 'Mostrar plantilla',
 				compare: 'Comparar versiones', from: 'Desde', to: 'Hasta', additions: 'Líneas añadidas', removals: 'Líneas eliminadas', same: 'Las plantillas son idénticas.',
 				suggestions: 'Variables y flujos', flowNameError: 'Usa un nombre de flujo único sin llaves.',
 				conflict: 'Otra pestaña cambió este espacio. Se pausó el guardado. Exporta los cambios antes de volver a cargar.',
@@ -1058,7 +1072,7 @@
 				tutorial: [
 					['Flujos', 'Usa Nuevo Flujo para crear un espacio de trabajo. Haz doble clic en un flujo o pulsa F2 para renombrarlo. Arrástralo o usa Alt + ↑ / ↓ para cambiar el orden. Al duplicarlo se copian todas sus versiones.'],
 					['Versiones', 'Nueva versión copia la plantilla activa. Comparar versiones muestra las líneas modificadas sin cambiar la versión activa. Las versiones comparten los valores locales. Limpiar campos afecta a todas ellas.'],
-					['Editor', 'Escribe {{ o pulsa Ctrl + Espacio para ver sugerencias. Usa las flechas y pulsa Entrar o Tab para insertar una. Arrastra el separador para ajustar los paneles o haz doble clic para restablecerlos. Selecciona la plantilla o una variable y pulsa Ctrl + Mayús + F para ampliarla en el modo de concentración. Pulsa Escape para restaurar los paneles.'],
+					['Editor', 'Escribe {{ o pulsa Ctrl + Espacio para ver sugerencias. Usa las flechas y pulsa Entrar o Tab para insertar una. Arrastra el separador para ajustar los paneles o haz doble clic para restablecerlos. Pulsa Ocultar plantilla para que las variables ocupen todo el espacio de trabajo. Mostrar plantilla restaura los dos paneles. Selecciona la plantilla o una variable y pulsa Ctrl + Mayús + F para ampliarla en el modo de concentración. Pulsa Escape para restaurar los paneles.'],
 					['Variables y enlaces', 'Usa {{NOMBRE}} para un campo local, {{SHARED:contexto}} para compartir un valor entre flujos o {{TAB:Flujo}} para incluir el resultado activo de otro flujo. Pulsa una etiqueta para ir al campo. Usa \\{{NOMBRE}} para escribir un ejemplo literal.'],
 					['Vista previa y copia', 'Los valores se insertan literalmente. Revisar muestra campos vacíos y enlaces rotos o circulares. Pulsa un aviso para ir al origen o elige Copiar de todos modos. El pie de página cuenta los caracteres del resultado y estima los tokens.'],
 					['Guardado y copias', 'Copias y recuperación guarda hasta cinco copias locales. Restaurar reemplaza todos los datos del espacio de trabajo. Descarga una copia para conservarla. Si otra pestaña cambia los datos, exporta los cambios antes de pulsar Recargar.'],
@@ -1068,6 +1082,8 @@
 		};
 
 		const icons = {
+			hidePanel: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Z M15 4v16 M8 9l3 3-3 3',
+			showPanel: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Z M15 4v16 M10 9l-3 3 3 3',
 			expand: 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',
 			contract: 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
 			compare: 'M9 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5M15 5h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-5M12 2v20',
@@ -1194,7 +1210,7 @@
 		/* One workspace record keeps selections, templates and variable values in sync. */
 		const KEY = 'modular_studio_v13';
 		const LEGACY = ['modular_flows_v12', 'active_tab_id_v12', 'modular_shared_v12'];
-		const PREFS = ['theme_mode_v12', 'app_lang_v12', 'sidebar_width_v12', 'editor_split_v1'];
+		const PREFS = ['theme_mode_v12', 'app_lang_v12', 'sidebar_width_v12', 'editor_split_v1', 'template_hidden_v1'];
 		const BACKUPS = 'modular_backups_v1';
 		const APP_KEYS = [KEY, BACKUPS, ...LEGACY, ...PREFS];
 		let savedRaw;
@@ -1604,6 +1620,7 @@
 		const editor = $('template');
 		const mobile = matchMedia('(max-width: 768px)');
 		let selectedEditor = editor;
+		let preferVariablesOnly = false;
 		let dialogSubmit, dialogTrigger;
 
 		function toast(message, undo) {
@@ -1660,7 +1677,7 @@
 			dialogSubmit = null;
 			if (dialogTrigger?.isConnected && dialogTrigger.getClientRects().length && !dialogTrigger.disabled) {
 				dialogTrigger.focus({ preventScroll: true });
-			} else if (studio) $('version-select').focus({ preventScroll: true });
+			} else if (studio) (isVariablesOnly() ? selectedEditor : $('version-select')).focus({ preventScroll: true });
 		}
 
 		function confirmDelete(title, message, submit) {
@@ -1846,7 +1863,7 @@
 			});
 		}
 
-		function loadTemplate() {
+		function loadTemplate(variablesOnly = isVariablesOnly()) {
 			clearTimeout(extractTimer);
 			selectEditor(editor);
 			const flow = currentFlow();
@@ -1858,10 +1875,10 @@
 			updateLines(editor);
 			hideSuggestions();
 			highlightTemplate();
-			renderVariables();
+			renderVariables(false, variablesOnly);
 			$('workspace').scrollTop = 0;
 			$('dynamic-inputs-container').scrollTop = 0;
-			if (inFocusMode()) editor.focus({ preventScroll: true });
+			if (inFocusMode()) selectedEditor.focus({ preventScroll: true });
 		}
 
 		function updateTitle() {
@@ -1873,7 +1890,7 @@
 		function loadFlow() {
 			updateTitle();
 			renderTabs();
-			loadTemplate();
+			loadTemplate(preferVariablesOnly);
 			closeDrawer();
 		}
 
@@ -2151,6 +2168,11 @@
 				switchFlow(flow.id);
 			}
 			if (type === 'linked') {
+				if (isVariablesOnly()) {
+					setVariablesOnly(false);
+					selectEditor(editor);
+					syncSyntax();
+				}
 				editor.focus();
 				const start = activeVersion(flow).template.slice(0, part.start).replace(/\r\n?/g, '\n').length;
 				editor.setSelectionRange(start, start + part.tag.length);
@@ -2215,7 +2237,7 @@
 			showTimestamp($('ts-tpl'), activeVersion(currentFlow()).modifiedAt);
 		}
 
-		function renderVariables(onlyChanges = false) {
+		function renderVariables(onlyChanges = false, variablesOnly = isVariablesOnly()) {
 			const container = $('dynamic-inputs-container');
 			const chips = $('tag-chips');
 			const flow = currentFlow();
@@ -2282,6 +2304,7 @@
 			fields.sort((a, b) => Number(b.shared) - Number(a.shared));
 			for (const { block } of fields) container.append(block);
 			if (!selectedEditor.isConnected) selectEditor(editor);
+			setVariablesOnly(variablesOnly);
 			if (previousEditor !== selectedEditor && (wasFocused || inFocusMode())) revealEditor(selectedEditor);
 			if (!fields.length) {
 				const empty = element('div', 'empty');
@@ -2660,6 +2683,33 @@
 			if (start !== end) field.setSelectionRange(start, end, direction);
 		}
 
+		const isVariablesOnly = () => document.body.classList.contains('variables-only');
+		function setVariablesOnly(requested) {
+			const toggle = $('toggle-template');
+			const first = document.querySelector('.dynamic-input');
+			// Keep the editor available for new flows and templates without input fields.
+			toggle.disabled = !first;
+			const enabled = requested && !!first;
+			document.body.classList.toggle('variables-only', enabled);
+			toggle.setAttribute('aria-expanded', String(!enabled));
+			const text = enabled ? t.showTemplate : t.hideTemplate;
+			toggle.replaceChildren(icon(enabled ? 'showPanel' : 'hidePanel'), element('span', '', text));
+			label(toggle, text);
+			if (enabled && selectedEditor === editor) selectEditor(first);
+		}
+
+		function toggleTemplate() {
+			hideSuggestions();
+			// Include any tags added or removed just before the click.
+			renderVariables(true);
+			if ($('toggle-template').disabled) return;
+			preferVariablesOnly = !isVariablesOnly();
+			setVariablesOnly(preferVariablesOnly);
+			savePreference(PREFS[4], preferVariablesOnly);
+			$('workspace').scrollTop = 0;
+			if (preferVariablesOnly) selectedEditor.closest('.var-block').scrollIntoView({ block: 'nearest' });
+		}
+
 		const inFocusMode = () => document.body.classList.contains('focus-mode');
 		function setFocusMode(enabled) {
 			closeDrawer();
@@ -2732,6 +2782,7 @@
 			$('workspace').addEventListener('scroll', hideSuggestions);
 			$('version-select').onchange = e => selectVersion(e.target.value);
 			$('new-version').onclick = createVersion;
+			$('toggle-template').onclick = toggleTemplate;
 			$('focus-mode').onclick = () => setFocusMode(!inFocusMode());
 			$('compare-versions').onclick = compareVersions;
 			$('rename-version').onclick = renameVersion;
@@ -2836,6 +2887,7 @@
 				lang = localStorage.getItem(PREFS[1]) === 'es' ? 'es' : 'en';
 				setWidth(localStorage.getItem(PREFS[2]));
 				setSplit(100 - (Number(localStorage.getItem(PREFS[3])) || 65));
+				preferVariablesOnly = localStorage.getItem(PREFS[4]) === 'true';
 				translate(localStorage.getItem(PREFS[0]));
 				studio = readWorkspace();
 			} catch {

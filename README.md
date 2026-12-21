@@ -42,7 +42,9 @@ The footer counts Unicode code points in the **generated text**, including repea
 
 On wide screens, **Variables** is on the left and **Template** is on the right. Drag the divider to change the split. Drag the sidebar edge to change its width between 150 and 400 pixels. Each divider remembers its position. Double-click it to reset. Narrower workspaces show the template above the variables. On mobile, open the flow drawer with the menu button.
 
-Select the template or a local or shared variable, then click **Focus mode** near the theme picker or press **Ctrl + Shift + F**. The selected editor fills the workspace. If you haven’t selected a field, the template opens by default. Press **Escape** to restore the panels and keep editing the same field.
+Choose **Hide template** in the top bar to give all variables the full workspace. The inputs share the available height and longer lists scroll. **Show template** restores the previous split. On small screens, use the panel icon beside Focus mode. This browser remembers your choice across flows and reloads. Flows without inputs and broken links opened from Review automatically reveal the template.
+
+To work on a single field, select the template or a variable, then click **Focus mode** near the theme picker or press **Ctrl + Shift + F**. With no selection, Focus mode opens the template or the first variable if the template is hidden. Press **Escape** to return to your previous layout and keep editing the same field.
 
 ## Keyboard shortcuts
 
@@ -98,6 +100,7 @@ The app validates the conversion and verifies the new record after writing. It k
 | `modular_studio_v13` | Workspace with schema version, flows, active flow ID and shared values |
 | `modular_backups_v1` | Local workspace snapshots |
 | `editor_split_v1` | Preferred template panel percentage |
+| `template_hidden_v1` | Whether to hide the template when opening flows with inputs |
 | `modular_flows_v12`, `active_tab_id_v12`, `modular_shared_v12` | Original workspace retained after migration |
 | `theme_mode_v12`, `app_lang_v12`, `sidebar_width_v12` | Existing preferences |
 
